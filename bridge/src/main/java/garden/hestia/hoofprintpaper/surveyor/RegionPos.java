@@ -2,15 +2,10 @@ package garden.hestia.hoofprintpaper.surveyor;
 
 import java.util.BitSet;
 
-/**
- * A Surveyor region position: a 32x32-chunk area, identified by region
- * coordinates (chunk >> 5). Pure Java — the old version borrowed Mojang's
- * {@code ChunkPos}/{@code BlockPos} for helpers the bridge never used.
- *
- * <p>Wire forms: as a string {@code "x,z"} (the map key in the
- * {@code chunks} landmark component) and as a packed long (x in the low
- * 32 bits, z in the high 32) in terrain packets.
- */
+// A Surveyor region position: a 32x32-chunk area, identified by region
+// coordinates (chunk >> 5). Wire forms: a "x,z" string (the map key in the
+// chunks landmark component) and a packed long (x in the low 32 bits, z in
+// the high 32) in terrain packets.
 public record RegionPos(int x, int z) {
     public static final int CHUNK_POWER = 5;
     public static final int CHUNK_SIZE = 1 << CHUNK_POWER;

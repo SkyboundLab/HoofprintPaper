@@ -10,16 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * One server marker: a Surveyor landmark in storage form.
- *
- * <p>{@code owner} is {@link Landmark#GLOBAL} for server-wide markers, or
- * a player's UUID for a player waypoint. {@code world} is a dimension id
- * such as {@code minecraft:overworld}. {@code color} is an RGB int
- * (0xRRGGBB); {@code icon} is an optional item id
- * ({@code minecraft:compass}) which renders as an item instead of a
- * coloured banner in Hoofprint.
- */
+// One server marker, in storage form. owner is Landmark.GLOBAL for
+// server-wide markers or a player UUID for a waypoint. world is a dimension
+// id like minecraft:overworld. color is an RGB int (0xRRGGBB); icon is an
+// optional item id (minecraft:compass), rendered as an item instead of a
+// coloured banner in Hoofprint.
 public record Marker(
     Id id,
     UUID owner,

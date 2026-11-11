@@ -18,13 +18,10 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
-/**
- * The server's marker store, persisted in {@code markers.yml}.
- *
- * <p>One entry per marker, keyed by world + owner + id. Global markers
- * (owner {@code 99999999-9999-9999-9999-999999999999}) are the server's
- * markers; player-owned markers are waypoints synced from clients.
- */
+// The server's marker store, persisted in markers.yml. One entry per marker,
+// keyed by world + owner + id. Global markers (owner
+// 99999999-9999-9999-9999-999999999999) are the server's; player-owned ones
+// are waypoints synced from clients.
 public final class MarkerStore {
     public enum Kind { ADDED, REMOVED, CHANGED }
 

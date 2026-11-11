@@ -4,19 +4,12 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
-/**
- * The Minecraft protocol primitives Mojang's {@code FriendlyByteBuf} /
- * {@code StreamCodec} layer used to provide, reimplemented in plain Java
- * so the build needs no NMS: VarInts, VarLongs, length-prefixed UTF-8
- * strings, UUIDs (two big-endian longs), and the fixed-width primitives.
- *
- * <p>Byte shapes were verified against golden captures of the old
- * NMS-encoded packets (see {@code src/test/resources/golden/}):
- * identifiers and {@code writeUtf} strings are a VarInt byte-length
- * followed by UTF-8 bytes; a UUID is 16 raw bytes; doubles and floats
- * are big-endian IEEE 754; maps and lists are a VarInt count followed by
- * their entries.
- */
+// The Minecraft protocol primitives, reimplemented in plain Java so the build
+// needs no NMS: VarInts, VarLongs, length-prefixed UTF-8 strings, UUIDs (two
+// big-endian longs), fixed-width primitives. Byte shapes verified against
+// golden captures (src/test/resources/golden/): ids and writeUtf strings are
+// a VarInt byte-length + UTF-8 bytes; a UUID is 16 raw bytes; doubles/floats
+// are big-endian IEEE 754; maps/lists are a VarInt count + entries.
 public final class Wire {
     private Wire() {
     }

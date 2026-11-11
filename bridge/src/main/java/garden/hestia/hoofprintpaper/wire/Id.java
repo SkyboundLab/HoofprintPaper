@@ -2,15 +2,10 @@ package garden.hestia.hoofprintpaper.wire;
 
 import java.util.Objects;
 
-/**
- * A namespaced identifier ({@code namespace:path}), the plain-Java
- * replacement for Mojang's {@code net.minecraft.resources.Identifier}.
- *
- * <p>Validation mirrors Mojang's rules: the namespace is
- * {@code [a-z0-9._-]+}, the path is {@code [a-z0-9/._-]+}. Parsing a
- * bare name without a colon defaults to the {@code minecraft} namespace,
- * as Mojang's parser does.
- */
+// A namespaced identifier (namespace:path), the plain-Java replacement for
+// Mojang's net.minecraft.resources.Identifier. Validation mirrors Mojang's
+// rules: namespace [a-z0-9._-]+, path [a-z0-9/._-]+. A bare name without a
+// colon defaults to the minecraft namespace.
 public record Id(String namespace, String path) {
     public static final String DEFAULT_NAMESPACE = "minecraft";
 

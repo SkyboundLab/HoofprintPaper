@@ -7,14 +7,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Slim equivalent of Surveyor's {@code PlayerSummary.OfflinePlayerSummary}
- * (folk.sisby.surveyor, LGPL-3.0-or-later): the per-player data sent in
- * {@code surveyor:s2c_group_changed} / {@code surveyor:s2c_group_updated}
- * so Hoofprint can draw live player dots. Wire format mirrors Surveyor
- * exactly: username string, dimension id, pos (3 doubles), yaw float,
- * online boolean — verified against golden captures.
- */
+// Slim equivalent of Surveyor's PlayerSummary.OfflinePlayerSummary
+// (folk.sisby.surveyor, LGPL-3.0-or-later): the per-player data sent in
+// surveyor:s2c_group_changed / surveyor:s2c_group_updated so Hoofprint can
+// draw live player dots. Wire format: username string, dimension id,
+// pos (3 doubles), yaw float, online boolean.
 public record PlayerSummaryData(String username, Id dimension, double x, double y, double z, float yaw, boolean online) {
 
     public static void write(Wire.Writer out, PlayerSummaryData summary) {

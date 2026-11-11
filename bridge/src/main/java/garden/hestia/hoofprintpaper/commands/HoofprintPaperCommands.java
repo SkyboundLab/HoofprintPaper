@@ -25,11 +25,9 @@ import org.bukkit.entity.Player;
 
 import java.util.List;
 
-/**
- * {@code /hmarker} commands (Brigadier, via Paper's lifecycle events).
- * Admin commands need {@code hoofprintpaper.marker.admin} (op by default);
- * {@code list} and {@code debug} are available to everyone / admins.
- */
+// /hmarker commands (Brigadier, via Paper's lifecycle events). Admin
+// subcommands need hoofprintpaper.marker.admin (op by default); list is open
+// to everyone, debug to admins.
 public final class HoofprintPaperCommands {
     private HoofprintPaperCommands() {
     }
@@ -90,12 +88,9 @@ public final class HoofprintPaperCommands {
         }
     }
 
-    /**
-     * Resolve a world argument to a dimension id. Bare names default to
-     * the minecraft namespace ("the_nether"), and a Bukkit world name
-     * ("world_the_nether") resolves to its dimension key. Returns null
-     * when no loaded world matches.
-     */
+    // Resolve a world argument to a dimension id. Bare names default to the
+    // minecraft namespace; a Bukkit world name ("world_the_nether") resolves
+    // to its dimension key. Null when no loaded world matches.
     private static String normalizeWorld(String raw) {
         String key = raw.contains(":") ? raw : "minecraft:" + raw;
         World byKey = Bukkit.getWorld(NamespacedKey.fromString(key));

@@ -37,19 +37,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * The Surveyor wire bridge: registers the {@code surveyor:*} plugin
- * channels, answers the client's known-data sync, accepts client-created
- * waypoints, and keeps live player positions flowing so Hoofprint draws
- * player dots.
- *
- * <p>Join flow mirrors Surveyor's server: the client sends
- * {@code c2s_known_landmarks} on connect by itself; the bridge answers
- * with the landmarks the client lacks and removals for keys the server
- * no longer has. {@code s2c_group_changed} is what populates the client's
- * group (friends) — without it, no player dots render — so it is sent on
- * join (and on quit, refreshed for the remaining players).
- */
+// The Surveyor wire bridge: registers the surveyor:* channels, answers the
+// client's known-data sync, accepts client-created waypoints, and keeps live
+// player positions flowing so Hoofprint draws player dots. On connect the
+// client sends c2s_known_landmarks; the bridge answers with the landmarks
+// the client lacks and removals for keys the server no longer has.
+// s2c_group_changed populates the client's group (friends), so it is sent on
+// join and refreshed on quit.
 public final class SurveyorBridge implements PluginMessageListener, Listener {
     public static final String PERM_MARKER_ADMIN = "hoofprintpaper.marker.admin";
 
@@ -407,10 +401,8 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
         }
     }
 
-    /**
-     * Player summaries for the group. When positions are off, only the
-     * recipient themselves is included (so friends = self, no dots).
-     */
+    // Player summaries for the group. With positions off, only the recipient
+    // is included, so the client's friend list shows just them.
     private Map<UUID, PlayerSummaryData> currentSummaries(Player recipient) {
         Map<UUID, PlayerSummaryData> out = new HashMap<>();
         if (!sharePositions()) {

@@ -24,20 +24,13 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Compatibility with the bytes Surveyor itself produces: every golden
- * file under {@code src/test/resources/golden/} was captured from the
- * old NMS (DFU-codec) implementation, which encoded exactly what a
- * Fabric Surveyor server/client sends. The NMS-free codecs must decode
- * those bytes to the same values — that is the proof the rewrite still
- * speaks Surveyor's protocol.
- *
- * <p>Note what this does <em>not</em> assert: byte-identical re-encoding.
- * NBT compound entry order is not part of the protocol (the client
- * decodes compounds into maps), and the old encoder's order was DFU's
- * internal hash order. What matters is that the values, tag types and
- * packet framing match — which these tests pin down.
- */
+// Compatibility with the bytes Surveyor itself produces: every golden file
+// under src/test/resources/golden/ was captured from the old NMS
+// (DFU-codec) implementation, which encoded exactly what a Fabric Surveyor
+// client sends. The codecs must decode those bytes to the same values.
+// Note: this does not assert byte-identical re-encoding; NBT compound entry
+// order is not part of the protocol. What matters is that values, tag types
+// and packet framing match.
 class GoldenCompatibilityTest {
     private static final Id OVERWORLD = Id.of("minecraft", "overworld");
     private static final Id NETHER = Id.of("minecraft", "the_nether");

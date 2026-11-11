@@ -10,22 +10,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * One Surveyor landmark: an owner, an id, and its components.
- *
- * <p>This replaces the old DFU-codec model (which needed NMS): components
- * are stored as their raw {@link Nbt.Tag} values, keyed by component id
- * ({@code surveyor:pos}, {@code surveyor:name}, ...). Known components
- * get typed accessors; unknown ones are kept verbatim and re-emitted
- * unchanged, so a client waypoint carrying a component type this bridge
- * does not know about still round-trips. A styled name
- * (a compound {@code {text, bold, ...}} instead of a plain string) is
- * read via its {@code text} field; the raw tag is what gets re-sent.
- *
- * <p>On the wire a landmark is one NBT compound,
- * {@code {components: {<component id>: <value>}}}, inside the landmark
- * table (see {@link LandmarkWire}).
- */
+// One Surveyor landmark: an owner, an id, and its components. Components are
+// raw Nbt.Tag values keyed by component id (surveyor:pos, surveyor:name, ...).
+// Known components get typed accessors; unknown ones are kept verbatim and
+// re-emitted unchanged, so a component type this bridge does not know about
+// still round-trips. A styled name (a compound {text, bold, ...} instead of
+// a plain string) is read via its text field; the raw tag is re-sent.
+// On the wire a landmark is one NBT compound
+// {components: {<component id>: <value>}} inside the landmark table
+// (see LandmarkWire).
 public record Landmark(UUID owner, Id id, Map<String, Nbt.Tag> components) {
     /** Owner UUID for server-wide (global) landmarks. */
     public static final UUID GLOBAL = UUID.fromString("99999999-9999-9999-9999-999999999999");

@@ -13,17 +13,11 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.List;
 
-/**
- * Encoding/decoding and transport for Surveyor custom-payload packets.
- *
- * <p>Encoding uses the hand-written codecs in {@code surveyor.packet},
- * which produce the same bytes Surveyor itself produces (verified against
- * golden captures — see {@code src/test/resources/golden/}). Transport
- * goes through Bukkit plugin messaging: the payload bytes are sent on the
- * {@code surveyor:*} channel, which the vanilla client dispatches to
- * Surveyor's registered receiver. No NMS, no registries: the packets
- * carry plain values (block positions, text, item ids, colours).
- */
+// Encoding/decoding and transport for Surveyor custom-payload packets.
+// Encoding uses the hand-written codecs in surveyor.packet, byte-compatible
+// with Surveyor (see src/test/resources/golden/). Transport is Bukkit plugin
+// messaging on the surveyor:* channel. No NMS: packets carry plain values
+// (block positions, text, item ids, colours).
 public final class SurveyorProtocol {
     public static final String CHANNEL_KNOWN_LANDMARKS = C2SKnownLandmarksPacket.CHANNEL;
     public static final String CHANNEL_KNOWN_TERRAIN = "surveyor:c2s_known_terrain";

@@ -15,11 +15,9 @@ import xyz.jpenilla.squaremap.api.SimpleLayerProvider;
 import xyz.jpenilla.squaremap.api.SquaremapProvider;
 import xyz.jpenilla.squaremap.api.marker.MarkerOptions;
 
-/**
- * One Squaremap layer for one Bukkit world, fed from the HoofprintPaper
- * marker store. Global markers always show; player waypoints only when
- * the bridge's {@code share-player-waypoints} is on.
- */
+// One Squaremap layer for one Bukkit world, fed from the marker store.
+// Global markers always show; player waypoints only when
+// share-player-waypoints is on.
 final class MarkerLayer {
     private static final Key LAYER_KEY = Key.of("hoofprintpaper");
     private static final double RADIUS = 2.0;
@@ -104,9 +102,9 @@ final class MarkerLayer {
         Color fill = new Color(marker.color());
         String label = label(marker);
         String coords = marker.x() + ", " + marker.y() + ", " + marker.z();
-        String details = label + " — " + coords;
+        String details = label + " - " + coords;
         if (!marker.lore().isEmpty()) {
-            details += " — " + String.join(" | ", marker.lore());
+            details += " - " + String.join(" | ", marker.lore());
         }
         MarkerOptions options = MarkerOptions.builder()
             .fill(true)

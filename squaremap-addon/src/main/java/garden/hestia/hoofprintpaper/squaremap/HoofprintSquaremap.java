@@ -16,11 +16,8 @@ import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 import xyz.jpenilla.squaremap.api.SquaremapProvider;
 
-/**
- * HoofprintSquaremap: shows HoofprintPaper's server markers as a layer on
- * the Squaremap web map, one layer per world, kept in sync live as
- * markers are added, changed or removed.
- */
+// Shows HoofprintPaper's server markers as a Squaremap layer, one per world,
+// kept in sync live as markers change.
 public final class HoofprintSquaremap extends JavaPlugin implements Listener {
     private HoofprintPaperApi api;
     private Consumer<MarkerStore.MarkerChange> changeListener;

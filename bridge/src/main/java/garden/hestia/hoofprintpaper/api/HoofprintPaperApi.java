@@ -6,11 +6,9 @@ import garden.hestia.hoofprintpaper.MarkerStore;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Public API of HoofprintPaper, exposed through Bukkit's ServicesManager
- * for other plugins (e.g. the HoofprintSquaremap addon) to read the
- * marker store and follow changes without touching markers.yml.
- */
+// Public API, exposed through Bukkit's ServicesManager so other plugins (e.g.
+// the squaremap addon) can read the marker store and follow changes without
+// touching markers.yml.
 public interface HoofprintPaperApi {
     /** All markers, in all dimensions. */
     List<Marker> markers();

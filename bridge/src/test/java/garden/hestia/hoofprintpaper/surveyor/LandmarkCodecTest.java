@@ -30,13 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Round-trip tests for the hand-written Surveyor wire codecs: encode a
- * packet the way the bridge sends it, decode it the way a client would,
- * and assert the landmark data survives. This is the interop contract
- * with Fabric Surveyor, checked without a Fabric client — and without
- * any NMS: these tests run on plain paper-api + JUnit.
- */
+// Round-trip tests for the hand-written Surveyor wire codecs: encode a
+// packet the way the bridge sends it, decode it the way a client would,
+// assert the landmark data survives. Runs on plain paper-api + JUnit, no
+// NMS.
 class LandmarkCodecTest {
     private static final Id OVERWORLD = Id.of("minecraft", "overworld");
     private static final Id NETHER = Id.of("minecraft", "the_nether");

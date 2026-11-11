@@ -12,32 +12,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Minimal NBT (Named Binary Tag) reader/writer — the plain-Java
- * replacement for Mojang's {@code net.minecraft.nbt} package, which the
- * bridge used to need NMS for.
- *
- * <p>Only the tag types Surveyor landmarks use are modelled, but the
- * reader/writer handle every standard type so unknown component payloads
- * round-trip verbatim. Two framings exist on the wire:
- * <ul>
- *   <li>{@link #writeRoot(Tag)} / {@link #readRoot(byte[], int)} — the
- *       framing Mojang's {@code FriendlyByteBuf.writeNbt} uses for
- *       {@code ByteBufCodecs.fromCodecWithRegistries}: a single type byte
- *       followed by the payload, with no name. This is what
- *       {@code landmarks_added} carries.</li>
- *   <li>Inside a compound, entries are the classic NBT form: type byte,
- *       u16 name length, name bytes, payload; the compound ends with a
- *       {@code 0x00} byte.</li>
- * </ul>
- * Strings use {@link DataInput#readUTF()} / {@link DataOutput#writeUTF()}
- * semantics (modified UTF-8), exactly as Mojang's NBT I/O does.
- *
- * <p>Compound entry order is insertion order (a {@link LinkedHashMap}).
- * That order is <em>not</em> part of the protocol — the Fabric client
- * decodes compounds into maps — so it need not match the hash order
- * Mojang's DFU encoder happened to produce.
- */
+// Minimal NBT reader/writer, the plain-Java replacement for Mojang's
+// net.minecraft.nbt package. Only the tag types Surveyor landmarks use are
+// modelled, but reader/writer handle every standard type so unknown
+// component payloads round-trip verbatim. Two framings on the wire:
+// writeRoot(Tag) / readRoot(byte[], int) is the FriendlyByteBuf.writeNbt
+// framing (a single type byte + payload, no name), which landmarks_added
+// carries; inside a compound, entries are the classic NBT form (type byte,
+// u16 name length, name bytes, payload, 0x00 end). Strings use modified
+// UTF-8, as Mojang's NBT I/O does. Compound entry order is insertion order
+// (LinkedHashMap) and is not part of the protocol; the Fabric client decodes
+// compounds into maps.
 public final class Nbt {
     public static final int TAG_END = 0;
     public static final int TAG_BYTE = 1;
@@ -128,7 +113,7 @@ public final class Nbt {
 
     // ------------------------------------------------------------ writing
 
-    /** Type byte + payload, no name — the {@code writeNbt} framing. */
+    // Type byte + payload, no name: the writeNbt framing.
     public static byte[] writeRoot(Tag tag) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();

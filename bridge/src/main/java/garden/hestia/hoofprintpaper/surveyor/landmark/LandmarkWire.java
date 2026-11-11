@@ -13,30 +13,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The landmark-table NBT encoding, hand-written to match Surveyor's
- * DFU-codec output exactly (verified against golden captures of the old
- * NMS encoding — see {@code src/test/resources/golden/}):
- *
- * <pre>
- * table    := compound { owner-uuid-string: { landmark-id: landmark } }
- * landmark := compound { "components": compound { component-id: value } }
- * pos      := int-array [x, y, z]
- * name     := string (a plain literal component encodes as a bare string)
- * lore     := list of strings
- * color    := int (0xRRGGBB)
- * time     := long
- * seed     := int
- * box      := int-array [minX, minY, minZ, maxX, maxY, maxZ]
- * stack    := compound { id: string, count: int }
- * chunks   := compound { "x,z": long-array }
- * </pre>
- *
- * A styled name encodes as a compound ({@code {text, bold, ...}}) rather
- * than a string; the reader accepts both and returns the {@code text}.
- * Unknown component ids are never interpreted — they are kept as raw tags
- * and re-emitted verbatim.
- */
+// The landmark-table NBT encoding, hand-written to match Surveyor's
+// DFU-codec output (see src/test/resources/golden/):
+//
+// table    := compound { owner-uuid-string: { landmark-id: landmark } }
+// landmark := compound { "components": compound { component-id: value } }
+// pos      := int-array [x, y, z]
+// name     := string (a plain literal component encodes as a bare string)
+// lore     := list of strings
+// color    := int (0xRRGGBB)
+// time     := long
+// seed     := int
+// box      := int-array [minX, minY, minZ, maxX, maxY, maxZ]
+// stack    := compound { id: string, count: int }
+// chunks   := compound { "x,z": long-array }
+//
+// A styled name encodes as a compound ({text, bold, ...}) rather than a
+// string; the reader accepts both and returns the text. Unknown component
+// ids are kept as raw tags and re-emitted verbatim.
 public final class LandmarkWire {
     private LandmarkWire() {
     }
@@ -178,12 +172,9 @@ public final class LandmarkWire {
         return null;
     }
 
-    /**
-     * Item id of a stack compound. Data components (if any) are ignored:
-     * only the id matters to the bridge, which makes this more forgiving
-     * than the old DFU decode — a stack with components no longer drops
-     * the whole landmark.
-     */
+    // Item id of a stack compound. Data components (if any) are ignored:
+    // only the id matters, so a stack with components no longer drops the
+    // whole landmark.
     public static String readStackItem(Nbt.Tag tag) {
         if (tag instanceof Nbt.CompoundTag stack && stack.get("id") instanceof Nbt.StringTag id) {
             return id.value();

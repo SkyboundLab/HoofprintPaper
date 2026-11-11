@@ -2,14 +2,10 @@ package garden.hestia.hoofprintpaper.surveyor.packet;
 
 import java.util.List;
 
-/**
- * A Surveyor custom-payload packet (folk.sisby.surveyor, LGPL-3.0-or-later),
- * adapted: the Fabric send helpers are replaced by
- * {@link garden.hestia.hoofprintpaper.surveyor.SurveyorProtocol}, which
- * sends the raw bytes with Bukkit plugin messaging on the packet's
- * channel. Each packet knows how to encode itself — no Mojang
- * {@code StreamCodec} involved.
- */
+// A Surveyor custom-payload packet (folk.sisby.surveyor, LGPL-3.0-or-later),
+// adapted: raw bytes go out via Bukkit plugin messaging on the packet's
+// channel (see SurveyorProtocol). Each packet encodes itself; no Mojang
+// StreamCodec involved.
 public interface SurveyorPacket {
     int MAX_PAYLOAD_SIZE = 1_048_576;
 

@@ -14,17 +14,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * From Surveyor (folk.sisby.surveyor, LGPL-3.0-or-later).
- *
- * <p>Wire layout: player summaries, then the terrain table (dimension →
- * region → chunk bitset) and the structure table (dimension → structure
- * → chunk longs). Both tables are always empty from this bridge — terrain
- * and structure sync are out of scope — but the codecs handle non-empty
- * tables too: a region is a VarLong, a bitset / long-set is an NBT
- * long-array root tag ({@code 0x0c} + length + longs), matching what
- * Mojang's {@code fromCodecWithRegistries} wrote for them.
- */
+// From Surveyor (folk.sisby.surveyor, LGPL-3.0-or-later). Wire layout: player
+// summaries, then the terrain table (dimension -> region -> chunk bitset)
+// and the structure table (dimension -> structure -> chunk longs). Both
+// tables are always empty from this bridge, but the codecs handle non-empty
+// ones too: a region is a VarLong, a bitset / long-set is an NBT long-array
+// root tag (0x0c + length + longs).
 public record S2CGroupChangedPacket(
     Map<UUID, PlayerSummaryData> players,
     Table<Id, RegionPos, BitSet> chunks,
