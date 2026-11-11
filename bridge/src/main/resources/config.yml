@@ -1,0 +1,18 @@
+# HoofprintPaper configuration
+# Markers themselves live in markers.yml (same folder). Editing markers.yml
+# by hand works too, then run /hmarker reload.
+
+# How often (in ticks) live player positions are sent to Surveyor clients.
+# Surveyor's own default is 1 tick; 20 (once a second) is plenty for a map.
+position-ticks: 20
+
+# Share player-created waypoints between players (Surveyor GROUP semantics).
+# true: every player sees every other player's waypoints on their map.
+# false: a player's waypoints are only stored on the server as a backup.
+share-player-waypoints: true
+
+# Share live player positions (dots on the Hoofprint map).
+share-player-positions: true
+
+# Log every landmark packet at INFO (very chatty). Leave false.
+debug-packets: false

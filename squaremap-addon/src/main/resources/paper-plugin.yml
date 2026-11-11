@@ -1,0 +1,17 @@
+name: HoofprintSquaremap
+version: ${version}
+main: garden.hestia.hoofprintpaper.squaremap.HoofprintSquaremap
+api-version: '${apiVersion}'
+description: Squaremap addon for HoofprintPaper. Shows the server's Hoofprint/Surveyor markers as a layer on the Squaremap web map.
+authors: [HoofprintPaper]
+website: https://github.com/HestiMae/hoofprint
+dependencies:
+  server:
+    HoofprintPaper:
+      load: BEFORE
+      required: true
+      join-classpath: true
+    squaremap:
+      load: BEFORE
+      required: true
+      join-classpath: true

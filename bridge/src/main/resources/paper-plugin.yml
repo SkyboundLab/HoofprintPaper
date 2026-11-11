@@ -1,0 +1,7 @@
+name: HoofprintPaper
+version: ${version}
+main: garden.hestia.hoofprintpaper.HoofprintPaper
+api-version: '${apiVersion}'
+description: Surveyor landmark bridge for Paper. Lets players with Surveyor + Hoofprint on the client see the server's markers, syncs player waypoints, and shares the marker store with the HoofprintSquaremap addon.
+authors: [HoofprintPaper]
+website: https://github.com/HestiMae/hoofprint
