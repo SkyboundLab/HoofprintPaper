@@ -1,59 +1,73 @@
 package garden.hestia.hoofprintpaper.surveyor;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
+import garden.hestia.hoofprintpaper.wire.Id;
+import garden.hestia.hoofprintpaper.wire.Wire;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Slim equivalent of Surveyor's {@code PlayerSummary.OfflinePlayerSummary}
  * (folk.sisby.surveyor, LGPL-3.0-or-later): the per-player data sent in
  * {@code surveyor:s2c_group_changed} / {@code surveyor:s2c_group_updated}
  * so Hoofprint can draw live player dots. Wire format mirrors Surveyor
- * exactly: username string, dimension resource key, pos (3 doubles),
- * yaw float, online boolean.
+ * exactly: username string, dimension id, pos (3 doubles), yaw float,
+ * online boolean — verified against golden captures.
  */
-public record PlayerSummaryData(String username, ResourceKey<Level> dimension, Vec3 pos, float yaw, boolean online) {
+public record PlayerSummaryData(String username, Id dimension, double x, double y, double z, float yaw, boolean online) {
 
-    public static void writeBuf(RegistryFriendlyByteBuf buf, PlayerSummaryData summary) {
-        buf.writeUtf(summary.username());
-        buf.writeResourceKey(summary.dimension());
-        buf.writeDouble(summary.pos().x);
-        buf.writeDouble(summary.pos().y);
-        buf.writeDouble(summary.pos().z);
-        buf.writeFloat(summary.yaw());
-        buf.writeBoolean(summary.online());
+    public static void write(Wire.Writer out, PlayerSummaryData summary) {
+        out.writeString(summary.username());
+        out.writeId(summary.dimension());
+        out.writeDouble(summary.x());
+        out.writeDouble(summary.y());
+        out.writeDouble(summary.z());
+        out.writeFloat(summary.yaw());
+        out.writeBoolean(summary.online());
     }
 
-    public static PlayerSummaryData readBuf(RegistryFriendlyByteBuf buf) {
+    public static PlayerSummaryData read(Wire.Reader in) {
         return new PlayerSummaryData(
-            buf.readUtf(),
-            buf.readResourceKey(Registries.DIMENSION),
-            new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()),
-            buf.readFloat(),
-            buf.readBoolean()
+            in.readString(),
+            in.readId(),
+            in.readDouble(),
+            in.readDouble(),
+            in.readDouble(),
+            in.readFloat(),
+            in.readBoolean()
         );
+    }
+
+    /** A VarInt-counted map of player UUID to summary, as group packets carry. */
+    public static void writeMap(Wire.Writer out, Map<UUID, PlayerSummaryData> players) {
+        out.writeVarInt(players.size());
+        for (Map.Entry<UUID, PlayerSummaryData> entry : players.entrySet()) {
+            out.writeUuid(entry.getKey());
+            write(out, entry.getValue());
+        }
+    }
+
+    public static Map<UUID, PlayerSummaryData> readMap(Wire.Reader in) {
+        int size = in.readVarInt();
+        Map<UUID, PlayerSummaryData> players = new LinkedHashMap<>();
+        for (int i = 0; i < size; i++) {
+            players.put(in.readUuid(), read(in));
+        }
+        return players;
     }
 
     /** Build from a Bukkit player without touching NMS player classes. */
     public static PlayerSummaryData of(org.bukkit.entity.Player player) {
         org.bukkit.Location loc = player.getLocation();
-        ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION,
-            Identifier.parse(player.getWorld().getKey().toString()));
         return new PlayerSummaryData(
             player.getName(),
-            dim,
-            new Vec3(loc.getX(), loc.getY(), loc.getZ()),
+            Id.parse(player.getWorld().getKey().toString()),
+            loc.getX(),
+            loc.getY(),
+            loc.getZ(),
             loc.getYaw(),
             true
         );
-    }
-
-    /** Block position of the player, for convenience. */
-    public BlockPos blockPos() {
-        return BlockPos.containing(pos());
     }
 }

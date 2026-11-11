@@ -1,47 +1,98 @@
 package garden.hestia.hoofprintpaper.surveyor.landmark;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import garden.hestia.hoofprintpaper.surveyor.SurveyorLog;
-import garden.hestia.hoofprintpaper.surveyor.landmark.component.LandmarkComponentHolder;
-import garden.hestia.hoofprintpaper.surveyor.landmark.component.LandmarkComponentMap;
-import garden.hestia.hoofprintpaper.surveyor.landmark.component.LandmarkComponentType;
-import net.minecraft.nbt.Tag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.network.chat.Component;
-import net.minecraft.ChatFormatting;
-import net.minecraft.resources.Identifier;
+import garden.hestia.hoofprintpaper.surveyor.RegionPos;
+import garden.hestia.hoofprintpaper.wire.Id;
+import garden.hestia.hoofprintpaper.wire.Nbt;
 
-import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.BitSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
-import java.util.function.UnaryOperator;
 
-public record Landmark(UUID owner, Identifier id, LandmarkComponentMap components) implements LandmarkComponentHolder {
-	public static Codec<Landmark> createCodec(UUID uuid, Identifier id) {
-		return RecordCodecBuilder.create(instance -> instance.group(
-			LandmarkComponentMap.CODEC.fieldOf("components").forGetter(Landmark::components)
-		).apply(instance, (components) -> new Landmark(uuid, id, components)));
-	}
+/**
+ * One Surveyor landmark: an owner, an id, and its components.
+ *
+ * <p>This replaces the old DFU-codec model (which needed NMS): components
+ * are stored as their raw {@link Nbt.Tag} values, keyed by component id
+ * ({@code surveyor:pos}, {@code surveyor:name}, ...). Known components
+ * get typed accessors; unknown ones are kept verbatim and re-emitted
+ * unchanged, so a client waypoint carrying a component type this bridge
+ * does not know about still round-trips. A styled name
+ * (a compound {@code {text, bold, ...}} instead of a plain string) is
+ * read via its {@code text} field; the raw tag is what gets re-sent.
+ *
+ * <p>On the wire a landmark is one NBT compound,
+ * {@code {components: {<component id>: <value>}}}, inside the landmark
+ * table (see {@link LandmarkWire}).
+ */
+public record Landmark(UUID owner, Id id, Map<String, Nbt.Tag> components) {
+    /** Owner UUID for server-wide (global) landmarks. */
+    public static final UUID GLOBAL = UUID.fromString("99999999-9999-9999-9999-999999999999");
 
-	public static Landmark create(UUID owner, Identifier id, UnaryOperator<LandmarkComponentMap.Builder> componentChanges) {
-		return new Landmark(owner, id, componentChanges.apply(LandmarkComponentMap.builder()).build());
-	}
+    public static final String POS = "surveyor:pos";
+    public static final String NAME = "surveyor:name";
+    public static final String LORE = "surveyor:lore";
+    public static final String COLOR = "surveyor:color";
+    public static final String TIME = "surveyor:time";
+    public static final String SEED = "surveyor:seed";
+    public static final String BOX = "surveyor:box";
+    public static final String STACK = "surveyor:stack";
+    public static final String CHUNKS = "surveyor:chunks";
 
-	public static Landmark global(Identifier id, UnaryOperator<LandmarkComponentMap.Builder> componentChanges) {
-		return create(WorldLandmarksCodec.GLOBAL, id, componentChanges);
-	}
+    public Landmark {
+        components = new LinkedHashMap<>(components);
+    }
 
-	public List<Component> toText() {
-		List<Component> outList = new ArrayList<>();
-		for (LandmarkComponentType<?> type : components.keySet().stream().sorted(Comparator.comparing(LandmarkComponentType::id)).toList()) {
-			outList.add(Component.literal("").append(Component.literal(type.id().toString().replace("surveyor:", "")).withStyle(ChatFormatting.AQUA)).append(Component.literal(": ").append(getView(type))));
-		}
-		return outList;
-	}
+    public static Landmark of(UUID owner, Id id, Map<String, Nbt.Tag> components) {
+        return new Landmark(owner, id, components);
+    }
 
-	public Tag toNbt() {
-		return createCodec(owner, id).encodeStart(NbtOps.INSTANCE, this).resultOrPartial(SurveyorLog.LOGGER::error).orElseThrow();
-	}
+    public static Landmark global(Id id, Map<String, Nbt.Tag> components) {
+        return of(GLOBAL, id, components);
+    }
+
+    public boolean contains(String component) {
+        return components.containsKey(component);
+    }
+
+    /** Block position, or null when absent or malformed. */
+    public int[] pos() {
+        return LandmarkWire.readPos(components.get(POS));
+    }
+
+    /** Plain-text name, or null when absent. */
+    public String name() {
+        return LandmarkWire.readText(components.get(NAME));
+    }
+
+    public List<String> lore() {
+        return LandmarkWire.readTextList(components.get(LORE));
+    }
+
+    public Integer color() {
+        return LandmarkWire.readInt(components.get(COLOR));
+    }
+
+    public Long time() {
+        return LandmarkWire.readLong(components.get(TIME));
+    }
+
+    public Integer seed() {
+        return LandmarkWire.readInt(components.get(SEED));
+    }
+
+    /** Bounding box as [minX, minY, minZ, maxX, maxY, maxZ], or null. */
+    public int[] box() {
+        return LandmarkWire.readBox(components.get(BOX));
+    }
+
+    /** Item id of the icon stack (e.g. {@code minecraft:compass}), or null. */
+    public String stackItem() {
+        return LandmarkWire.readStackItem(components.get(STACK));
+    }
+
+    public Map<RegionPos, BitSet> chunks() {
+        return LandmarkWire.readChunks(components.get(CHUNKS));
+    }
 }

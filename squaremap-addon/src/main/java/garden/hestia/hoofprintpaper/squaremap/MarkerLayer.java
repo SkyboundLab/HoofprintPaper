@@ -96,7 +96,7 @@ final class MarkerLayer {
     private static Key markerKey(Marker marker) {
         // Squaremap keys allow only [a-zA-Z0-9._-]: UUIDs are fine, but
         // landmark ids contain ':' and may contain '/', so sanitise.
-        String raw = marker.owner() + "_" + marker.id().getNamespace() + "_" + marker.id().getPath();
+        String raw = marker.owner() + "_" + marker.id().namespace() + "_" + marker.id().path();
         return Key.of(raw.replaceAll("[^a-zA-Z0-9._-]", "_"));
     }
 

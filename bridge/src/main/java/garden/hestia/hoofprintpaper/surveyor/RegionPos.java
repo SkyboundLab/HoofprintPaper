@@ -1,158 +1,98 @@
 package garden.hestia.hoofprintpaper.surveyor;
 
-import com.mojang.serialization.Codec;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.ChunkPos;
-import org.jetbrains.annotations.NotNull;
-
 import java.util.BitSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.BiConsumer;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
+/**
+ * A Surveyor region position: a 32x32-chunk area, identified by region
+ * coordinates (chunk >> 5). Pure Java — the old version borrowed Mojang's
+ * {@code ChunkPos}/{@code BlockPos} for helpers the bridge never used.
+ *
+ * <p>Wire forms: as a string {@code "x,z"} (the map key in the
+ * {@code chunks} landmark component) and as a packed long (x in the low
+ * 32 bits, z in the high 32) in terrain packets.
+ */
 public record RegionPos(int x, int z) {
-	public static final Codec<RegionPos> CODEC = Codec.STRING.xmap(RegionPos::of, RegionPos::toString);
-	public static final StreamCodec<ByteBuf, RegionPos> PACKET_CODEC = ByteBufCodecs.VAR_LONG.map(RegionPos::of, RegionPos::toLong);
+    public static final int CHUNK_POWER = 5;
+    public static final int CHUNK_SIZE = 1 << CHUNK_POWER;
+    public static final int CHUNK_AREA = CHUNK_SIZE * CHUNK_SIZE;
 
-	public static final int CHUNK_POWER = 5;
-	public static final int CHUNK_SIZE = 1 << CHUNK_POWER;
-	public static final int CHUNK_AREA = CHUNK_SIZE * CHUNK_SIZE;
+    public static final int BLOCK_POWER = 9;
+    public static final int BLOCK_SIZE = 1 << BLOCK_POWER;
 
-	public static final int BLOCK_POWER = 9;
-	public static final int BLOCK_SIZE = 1 << BLOCK_POWER;
-	public static final int BLOCK_AREA = BLOCK_SIZE * BLOCK_SIZE;
+    public static int regionRelative(int xz) {
+        return xz & (CHUNK_SIZE - 1);
+    }
 
-	public static int regionRelative(int xz) {
-		return xz & (CHUNK_SIZE - 1);
-	}
+    public static int regionToChunk(int xz) {
+        return xz << CHUNK_POWER;
+    }
 
-	public static int regionToChunk(int xz) {
-		return xz << CHUNK_POWER;
-	}
+    public static int chunkToRegion(int xz) {
+        return xz >> CHUNK_POWER;
+    }
 
-	public static int chunkToRegion(int xz) {
-		return xz >> CHUNK_POWER;
-	}
+    public static int regionToBlock(int xz) {
+        return xz << BLOCK_POWER;
+    }
 
-	public static int regionToBlock(int xz) {
-		return xz << BLOCK_POWER;
-	}
+    public static int blockToRegion(int xz) {
+        return xz >> BLOCK_POWER;
+    }
 
-	public static int blockToRegion(int xz) {
-		return xz >> BLOCK_POWER;
-	}
+    public static int chunkToBit(int relativeChunkX, int relativeChunkZ) {
+        return (relativeChunkX << CHUNK_POWER) + relativeChunkZ;
+    }
 
-	public static int chunkToBit(int relativeChunkX, int relativeChunkZ) {
-		return (relativeChunkX << CHUNK_POWER) + relativeChunkZ;
-	}
+    public static BitSet chunkToBitSet(int chunkX, int chunkZ) {
+        BitSet chunks = new BitSet(CHUNK_AREA);
+        chunks.set(chunkToBit(regionRelative(chunkX), regionRelative(chunkZ)));
+        return chunks;
+    }
 
-	public static int chunkToBit(ChunkPos pos) {
-		return chunkToBit(regionRelative(pos.x()), regionRelative(pos.z()));
-	}
+    public static int bitToX(int bit) {
+        return bit >> CHUNK_POWER;
+    }
 
-	public static BitSet chunkToBitSet(ChunkPos pos) {
-		BitSet chunks = new BitSet(CHUNK_AREA);
-		chunks.set(chunkToBit(pos));
-		return chunks;
-	}
+    public static int bitToZ(int bit) {
+        return bit & (CHUNK_SIZE - 1);
+    }
 
-	public static int bitToX(int bit) {
-		return bit >> CHUNK_POWER;
-	}
+    public static RegionPos of(long packed) {
+        return new RegionPos((int) packed, (int) (packed >> 32));
+    }
 
-	public static int bitToZ(int bit) {
-		return bit & (CHUNK_SIZE - 1);
-	}
+    public static RegionPos of(String pos) {
+        String[] parts = pos.split(",", 2);
+        if (parts.length != 2) throw new IllegalArgumentException("Bad region pos '" + pos + "'");
+        return new RegionPos(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+    }
 
-	public static RegionPos of(BlockPos pos) {
-		return new RegionPos(blockToRegion(pos.getX()), blockToRegion(pos.getZ()));
-	}
+    public static RegionPos ofChunk(int chunkX, int chunkZ) {
+        return new RegionPos(chunkToRegion(chunkX), chunkToRegion(chunkZ));
+    }
 
-	public static RegionPos of(ChunkPos pos) {
-		return new RegionPos(chunkToRegion(pos.x()), chunkToRegion(pos.z()));
-	}
+    @Override
+    public String toString() {
+        return x + "," + z;
+    }
 
-	public static RegionPos of(long pos) {
-		return new RegionPos((int) pos, (int) (pos >> 32));
-	}
+    public int chunkX() {
+        return regionToChunk(x);
+    }
 
-	public static RegionPos of(String pos) {
-		return new RegionPos(Integer.parseInt(pos.split(",")[0]), Integer.parseInt(pos.split(",")[1]));
-	}
+    public int chunkZ() {
+        return regionToChunk(z);
+    }
 
-	@Override
-	public @NotNull String toString() {
-		return x + "," + z;
-	}
+    public int blockX() {
+        return regionToBlock(x);
+    }
 
-	public int chunkX() {
-		return regionToChunk(x);
-	}
+    public int blockZ() {
+        return regionToBlock(z);
+    }
 
-	public int chunkZ() {
-		return regionToChunk(z);
-	}
-
-	public int blockX() {
-		return regionToBlock(x);
-	}
-
-	public int blockZ() {
-		return regionToBlock(z);
-	}
-
-	public long toLong() {
-		return ((long) x & 0xFFFFFFFFL) | (((long) z & 0xFFFFFFFFL) << 32);
-	}
-
-	public ChunkPos toChunk() {
-		return new ChunkPos(chunkX(), chunkZ());
-	}
-
-	public BlockPos toBlock(int y) {
-		return new BlockPos(blockX(), y, blockZ());
-	}
-
-	public ChunkPos toChunk(int relativeChunkX, int relativeChunkZ) {
-		return new ChunkPos(chunkX() + relativeChunkX, chunkZ() + relativeChunkZ);
-	}
-
-	public ChunkPos toChunk(int bit) {
-		return toChunk(bitToX(bit), bitToZ(bit));
-	}
-
-	public Set<ChunkPos> toChunks(BitSet bits) {
-		return bits.stream().mapToObj(this::toChunk).collect(Collectors.toSet());
-	}
-
-	public Set<ChunkPos> toChunks() {
-		return IntStream.range(0, 256).mapToObj(this::toChunk).collect(Collectors.toSet());
-	}
-
-	public void forXZ(BiConsumer<Integer, Integer> action) {
-		for (int x = 0; x < CHUNK_SIZE; x++) {
-			for (int z = 0; z < CHUNK_SIZE; z++) {
-				action.accept(x, z);
-			}
-		}
-	}
-
-	public static Map<RegionPos, BitSet> chunksToRegions(Iterable<ChunkPos> chunks) {
-		Map<RegionPos, BitSet> map = new LinkedHashMap<>();
-		chunks.forEach(chunk -> map.computeIfAbsent(RegionPos.of(chunk), r -> new BitSet(RegionPos.CHUNK_AREA)).set(RegionPos.chunkToBit(chunk)));
-		return map;
-	}
-
-	public static Set<ChunkPos> regionsToChunks(Map<RegionPos, BitSet> chunks) {
-		Set<ChunkPos> outSet = new LinkedHashSet<>();
-		chunks.entrySet().stream().flatMap(e -> e.getKey().toChunks(e.getValue()).stream()).forEach(outSet::add);
-		return outSet;
-	}
+    public long toLong() {
+        return ((long) x & 0xFFFFFFFFL) | (((long) z & 0xFFFFFFFFL) << 32);
+    }
 }

@@ -1,6 +1,6 @@
 package garden.hestia.hoofprintpaper;
 
-import net.minecraft.resources.Identifier;
+import garden.hestia.hoofprintpaper.wire.Id;
 import org.bukkit.DyeColor;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -41,7 +41,7 @@ public final class MarkerStore {
         this.file = new File(plugin.getDataFolder(), "markers.yml");
     }
 
-    private static String key(String world, UUID owner, Identifier id) {
+    private static String key(String world, UUID owner, Id id) {
         return world + "|" + owner + "|" + id;
     }
 
@@ -57,7 +57,7 @@ public final class MarkerStore {
         return markers.values().stream().filter(m -> m.world().equals(world)).toList();
     }
 
-    public Optional<Marker> get(String world, UUID owner, Identifier id) {
+    public Optional<Marker> get(String world, UUID owner, Id id) {
         return Optional.ofNullable(markers.get(key(world, owner, id)));
     }
 
@@ -70,7 +70,7 @@ public final class MarkerStore {
     }
 
     /** Remove a marker; notifies listeners. Returns true if one existed. */
-    public boolean remove(String world, UUID owner, Identifier id) {
+    public boolean remove(String world, UUID owner, Id id) {
         Marker removed = markers.remove(key(world, owner, id));
         if (removed != null) {
             fire(new MarkerChange(Kind.REMOVED, removed));
@@ -80,13 +80,13 @@ public final class MarkerStore {
     }
 
     /** Next free id under {@code hoofprintpaper:<slug>[/n]} in this world+owner. */
-    public Identifier nextId(String world, UUID owner, String slug) {
+    public Id nextId(String world, UUID owner, String slug) {
         String base = "hoofprintpaper:" + slugify(slug);
-        Identifier id = Identifier.parse(base);
+        Id id = Id.parse(base);
         if (get(world, owner, id).isEmpty()) return id;
         int n = 2;
         while (true) {
-            id = Identifier.parse(base + "/" + n);
+            id = Id.parse(base + "/" + n);
             if (get(world, owner, id).isEmpty()) return id;
             n++;
         }
@@ -128,13 +128,13 @@ public final class MarkerStore {
             ConfigurationSection m = section.getConfigurationSection(idString);
             if (m == null) continue;
             try {
-                Identifier id = Identifier.parse(idString);
+                Id id = Id.parse(idString);
                 UUID owner = UUID.fromString(m.getString("owner", ""));
                 String world = m.getString("world", "minecraft:overworld");
                 int x = m.getInt("x");
                 int y = m.getInt("y");
                 int z = m.getInt("z");
-                String name = m.getString("name", id.getPath());
+                String name = m.getString("name", id.path());
                 int color = parseColor(m.get("color"), 0xFFFFFF);
                 String icon = m.getString("icon", null);
                 List<String> lore = m.getStringList("lore");

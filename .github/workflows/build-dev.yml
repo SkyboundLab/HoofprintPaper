@@ -27,22 +27,8 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Download NMS libraries
-        env:
-          NMS_LIBS_URL: ${{ secrets.NMS_LIBS_URL }}
-        run: |
-          mkdir -p libs
-          curl -fsSL "$NMS_LIBS_URL" -o /tmp/nms-26.3.zip
-          unzip -q /tmp/nms-26.3.zip -d /tmp/nms-extract
-          if [ -d /tmp/nms-extract/nms-26.3 ]; then
-            mv /tmp/nms-extract/nms-26.3 libs/nms-26.3
-          else
-            mkdir -p libs/nms-26.3
-            cp -a /tmp/nms-extract/. libs/nms-26.3/
-          fi
-
       - name: Build
-        run: chmod +x ./gradlew && ./gradlew :bridge:jar :squaremap-addon:jar --no-daemon --stacktrace
+        run: chmod +x ./gradlew && ./gradlew :bridge:test :bridge:jar :squaremap-addon:jar --no-daemon --stacktrace
 
       - name: Extract repository name
         run: echo "NAME=$(basename ${{ github.repository }})" >> $GITHUB_ENV

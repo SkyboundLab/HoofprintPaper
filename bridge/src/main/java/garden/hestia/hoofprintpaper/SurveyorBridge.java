@@ -7,7 +7,6 @@ import com.google.common.collect.Table;
 import garden.hestia.hoofprintpaper.surveyor.PlayerSummaryData;
 import garden.hestia.hoofprintpaper.surveyor.SurveyorProtocol;
 import garden.hestia.hoofprintpaper.surveyor.landmark.Landmark;
-import garden.hestia.hoofprintpaper.surveyor.landmark.WorldLandmarksCodec;
 import garden.hestia.hoofprintpaper.surveyor.packet.C2SKnownLandmarksPacket;
 import garden.hestia.hoofprintpaper.surveyor.packet.S2CGroupAmendedPacket;
 import garden.hestia.hoofprintpaper.surveyor.packet.S2CGroupChangedPacket;
@@ -16,10 +15,7 @@ import garden.hestia.hoofprintpaper.surveyor.packet.SurveyorPacket;
 import garden.hestia.hoofprintpaper.surveyor.packet.SyncLandmarksAddedPacket;
 import garden.hestia.hoofprintpaper.surveyor.packet.SyncLandmarksRemovedPacket;
 import garden.hestia.hoofprintpaper.surveyor.packet.SyncLandmarksRequestedPacket;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.Level;
+import garden.hestia.hoofprintpaper.wire.Id;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -166,17 +162,16 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
     @Override
     public void onPluginMessageReceived(String channel, Player player, byte[] bytes) {
         surveyorClients.add(player.getUniqueId());
-        RegistryAccess registries = SurveyorProtocol.registryAccess();
         try {
             switch (channel) {
                 case SurveyorProtocol.CHANNEL_KNOWN_LANDMARKS ->
-                    handleKnownLandmarks(player, SurveyorProtocol.decodeKnownLandmarks(bytes, registries));
+                    handleKnownLandmarks(player, SurveyorProtocol.decodeKnownLandmarks(bytes));
                 case SurveyorProtocol.CHANNEL_LANDMARKS_ADDED ->
-                    handleClientAdded(player, SurveyorProtocol.decodeLandmarksAdded(bytes, registries));
+                    handleClientAdded(player, SurveyorProtocol.decodeLandmarksAdded(bytes));
                 case SurveyorProtocol.CHANNEL_LANDMARKS_REMOVED ->
-                    handleClientRemoved(player, SurveyorProtocol.decodeLandmarksRemoved(bytes, registries));
+                    handleClientRemoved(player, SurveyorProtocol.decodeLandmarksRemoved(bytes));
                 case SurveyorProtocol.CHANNEL_LANDMARKS_REQUESTED ->
-                    handleClientRequested(player, SurveyorProtocol.decodeLandmarksRequested(bytes, registries));
+                    handleClientRequested(player, SurveyorProtocol.decodeLandmarksRequested(bytes));
                 case SurveyorProtocol.CHANNEL_KNOWN_TERRAIN, SurveyorProtocol.CHANNEL_KNOWN_STRUCTURES -> {
                     // Terrain/structure sync is out of scope; Hoofprint renders
                     // terrain from the client's own local exploration.
@@ -201,14 +196,14 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
     }
 
     private void handleKnownLandmarks(Player player, C2SKnownLandmarksPacket packet) {
-        for (Map.Entry<ResourceKey<Level>, Multimap<UUID, Identifier>> entry : packet.landmarks().entrySet()) {
-            String world = entry.getKey().identifier().toString();
-            Table<UUID, Identifier, Landmark> serverTable = landmarkTable(world, player);
-            Multimap<UUID, Identifier> known = entry.getValue();
+        for (Map.Entry<Id, Multimap<UUID, Id>> entry : packet.landmarks().entrySet()) {
+            String world = entry.getKey().toString();
+            Table<UUID, Id, Landmark> serverTable = landmarkTable(world, player);
+            Multimap<UUID, Id> known = entry.getValue();
 
             // Landmarks the server has that the client lacks -> send them.
-            Table<UUID, Identifier, Landmark> missing = HashBasedTable.create();
-            for (Table.Cell<UUID, Identifier, Landmark> cell : serverTable.cellSet()) {
+            Table<UUID, Id, Landmark> missing = HashBasedTable.create();
+            for (Table.Cell<UUID, Id, Landmark> cell : serverTable.cellSet()) {
                 if (!known.containsEntry(cell.getRowKey(), cell.getColumnKey())) {
                     missing.put(cell.getRowKey(), cell.getColumnKey(), cell.getValue());
                 }
@@ -220,11 +215,11 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
             // Keys the client knows that the server doesn't (or may not see):
             // - the client's own waypoints -> ask for the full data (backup).
             // - anything else -> tell the client to drop it.
-            Multimap<UUID, Identifier> stale = HashMultimap.create();
-            Multimap<UUID, Identifier> request = HashMultimap.create();
-            for (Map.Entry<UUID, Identifier> knownEntry : known.entries()) {
+            Multimap<UUID, Id> stale = HashMultimap.create();
+            Multimap<UUID, Id> request = HashMultimap.create();
+            for (Map.Entry<UUID, Id> knownEntry : known.entries()) {
                 UUID owner = knownEntry.getKey();
-                Identifier id = knownEntry.getValue();
+                Id id = knownEntry.getValue();
                 if (serverTable.contains(owner, id)) continue;
                 if (owner.equals(player.getUniqueId())) {
                     request.put(owner, id);
@@ -245,9 +240,9 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
     }
 
     private void handleClientAdded(Player player, SyncLandmarksAddedPacket packet) {
-        String world = packet.dimension().identifier().toString();
+        String world = packet.dimension().toString();
         List<Marker> accepted = new ArrayList<>();
-        for (Table.Cell<UUID, Identifier, Landmark> cell : packet.landmarks().cellSet()) {
+        for (Table.Cell<UUID, Id, Landmark> cell : packet.landmarks().cellSet()) {
             Landmark landmark = cell.getValue();
             if (!canEditLandmark(player, landmark.owner())) {
                 plugin.getLogger().info("Rejected landmark " + landmark.id() + " from " + player.getName() + " (no permission for owner " + landmark.owner() + ").");
@@ -264,11 +259,11 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
     }
 
     private void handleClientRemoved(Player player, SyncLandmarksRemovedPacket packet) {
-        String world = packet.dimension().identifier().toString();
+        String world = packet.dimension().toString();
         List<Marker> removed = new ArrayList<>();
-        for (Map.Entry<UUID, Identifier> entry : packet.landmarks().entries()) {
+        for (Map.Entry<UUID, Id> entry : packet.landmarks().entries()) {
             UUID owner = entry.getKey();
-            Identifier id = entry.getValue();
+            Id id = entry.getValue();
             if (!canEditLandmark(player, owner)) {
                 plugin.getLogger().info("Rejected landmark removal " + id + " from " + player.getName() + " (no permission for owner " + owner + ").");
                 continue;
@@ -283,9 +278,9 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
     }
 
     private void handleClientRequested(Player player, SyncLandmarksRequestedPacket packet) {
-        String world = packet.dimension().identifier().toString();
-        Table<UUID, Identifier, Landmark> table = HashBasedTable.create();
-        for (Map.Entry<UUID, Identifier> entry : packet.landmarks().entries()) {
+        String world = packet.dimension().toString();
+        Table<UUID, Id, Landmark> table = HashBasedTable.create();
+        for (Map.Entry<UUID, Id> entry : packet.landmarks().entries()) {
             store.get(world, entry.getKey(), entry.getValue())
                 .filter(marker -> isVisibleTo(marker, player))
                 .map(Marker::toLandmark)
@@ -314,15 +309,15 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
     }
 
     private boolean canEditLandmark(Player player, UUID owner) {
-        if (owner.equals(WorldLandmarksCodec.GLOBAL)) {
+        if (owner.equals(Landmark.GLOBAL)) {
             return player.isOp() || player.hasPermission(PERM_MARKER_ADMIN);
         }
         return owner.equals(player.getUniqueId()) || player.isOp() || player.hasPermission(PERM_MARKER_ADMIN);
     }
 
     /** The landmark table for one dimension, filtered to what this player may see. */
-    private Table<UUID, Identifier, Landmark> landmarkTable(String world, Player viewer) {
-        Table<UUID, Identifier, Landmark> table = HashBasedTable.create();
+    private Table<UUID, Id, Landmark> landmarkTable(String world, Player viewer) {
+        Table<UUID, Id, Landmark> table = HashBasedTable.create();
         for (Marker marker : store.inWorld(world)) {
             if (isVisibleTo(marker, viewer)) {
                 table.put(marker.owner(), marker.id(), marker.toLandmark());
@@ -335,8 +330,8 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
 
     /** Broadcast markers an admin added via command, or the bridge reloaded. */
     public void broadcastMarker(Marker marker) {
-        ResourceKey<Level> dim = dimKey(marker.world());
-        Table<UUID, Identifier, Landmark> table = HashBasedTable.create();
+        Id dim = dimKey(marker.world());
+        Table<UUID, Id, Landmark> table = HashBasedTable.create();
         table.put(marker.owner(), marker.id(), marker.toLandmark());
         SyncLandmarksAddedPacket packet = new SyncLandmarksAddedPacket(dim, table);
         for (Player recipient : surveyorClients()) {
@@ -346,21 +341,18 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
 
     /** Broadcast a marker removal (command or client delete). */
     public void broadcastMarkerRemoval(Marker marker) {
-        ResourceKey<Level> dim = dimKey(marker.world());
+        Id dim = dimKey(marker.world());
         SyncLandmarksRemovedPacket packet = SyncLandmarksRemovedPacket.of(dim, marker.owner(), marker.id());
         for (Player recipient : surveyorClients()) {
             if (isVisibleTo(marker, recipient)) SurveyorProtocol.send(plugin, recipient, packet);
         }
     }
 
-    private void broadcastLandmarksAdded(ResourceKey<Level> dim, List<Marker> markers, Player sender) {
-        Table<UUID, Identifier, Landmark> table = HashBasedTable.create();
-        for (Marker marker : markers) table.put(marker.owner(), marker.id(), marker.toLandmark());
-        SyncLandmarksAddedPacket packet = new SyncLandmarksAddedPacket(dim, table);
+    private void broadcastLandmarksAdded(Id dim, List<Marker> markers, Player sender) {
         for (Player recipient : surveyorClients()) {
             if (recipient.equals(sender)) continue;
             // Only send markers this recipient may see.
-            Table<UUID, Identifier, Landmark> visible = HashBasedTable.create();
+            Table<UUID, Id, Landmark> visible = HashBasedTable.create();
             for (Marker marker : markers) {
                 if (isVisibleTo(marker, recipient)) visible.put(marker.owner(), marker.id(), marker.toLandmark());
             }
@@ -368,10 +360,10 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
         }
     }
 
-    private void broadcastLandmarksRemoved(ResourceKey<Level> dim, List<Marker> markers, Player sender) {
+    private void broadcastLandmarksRemoved(Id dim, List<Marker> markers, Player sender) {
         for (Player recipient : surveyorClients()) {
             if (recipient.equals(sender)) continue;
-            Multimap<UUID, Identifier> removed = HashMultimap.create();
+            Multimap<UUID, Id> removed = HashMultimap.create();
             for (Marker marker : markers) {
                 if (isVisibleTo(marker, recipient)) removed.put(marker.owner(), marker.id());
             }
@@ -431,8 +423,8 @@ public final class SurveyorBridge implements PluginMessageListener, Listener {
         return out;
     }
 
-    private static ResourceKey<Level> dimKey(String world) {
-        return ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, Identifier.parse(world));
+    private static Id dimKey(String world) {
+        return Id.parse(world);
     }
 
     /** All distinct dimension ids the store has markers in. */

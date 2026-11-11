@@ -1,86 +1,98 @@
-# HoofprintPaper
+# HoofprintPaper + HoofprintSquaremap
 
-Paper-side support for [Hoofprint](https://github.com/HestiMae/hoofprint) (the Fabric client map mod) and a [Squaremap](https://github.com/jpenilla/squaremap) web-map addon, targeting **Paper 26.3**.
+Paper-side support for [Hoofprint](https://github.com/HestiMae/hoofprint) and [Squaremap](https://github.com/jpenilla/squaremap) on Paper **26.3**.
 
-Hoofprint is client-only and renders markers from [Surveyor](https://github.com/Sisby-folk/surveyor) landmarks. Rather than porting Hoofprint to the server, this project provides:
+Hoofprint is a client-side Fabric mod that renders markers from [Surveyor](https://github.com/Sisby-folk/surveyor) landmarks. This project provides server-side support by implementing Surveyor's landmark protocol (`surveyor:*` plugin channels), allowing players running Surveyor + Hoofprint to view and share server markers in-game. The included Squaremap addon exposes the same markers as a web map layer.
 
-- **HoofprintPaper** — a bridge that speaks Surveyor's landmark protocol (`surveyor:*` plugin channels) so players running Surveyor + Hoofprint can see and share server markers in-game.
-- **HoofprintSquaremap** — an addon that displays the same markers as a live layer on the Squaremap web map.
+## Components
+
+- **HoofprintPaper** (bridge): Implements the Surveyor landmark protocol, manages marker storage/sync, and shares player positions/waypoints with compatible clients.
+- **HoofprintSquaremap** (addon): Adds a per-world "Hoofprint Markers" layer to Squaremap, kept in sync with the bridge marker store.
 
 ## Requirements
 
-- Paper **26.3**
-- [Squaremap](https://github.com/jpenilla/squaremap) **1.4.3+** (only for the `HoofprintSquaremap` addon)
+- Paper **26.3** (built against `26.3.build.248`)
+- [Squaremap 1.4.3](https://github.com/jpenilla/squaremap) (required only for `HoofprintSquaremap`)
 
 ## Installation
 
-1. Place `HoofprintPaper-1.0.0.jar` in your server's `plugins/` directory.
-2. *(Optional)* Place `HoofprintSquaremap-1.0.0.jar` in `plugins/` alongside Squaremap to enable the web-map layer.
+1. Place `HoofprintPaper-1.0.0.jar` in `plugins/`.
+2. (Optional) Place `HoofprintSquaremap-1.0.0.jar` in `plugins/` alongside Squaremap 1.4.3.
 3. Restart the server.
 
-Markers are stored in `plugins/HoofprintPaper/markers.yml` and are served to Surveyor clients on join and whenever they change.
+The bridge stores markers in `plugins/HoofprintPaper/markers.yml` and serves them to Surveyor clients on join and whenever markers change.
 
 ## Commands
 
-Command: `/hmarker` (alias: `/hm`)
+Primary command: `/hmarker` (alias: `/hm`)
 
-| Command | Who | Description |
+| Command | Access | Description |
 |---|---|---|
-| `/hmarker add <name> [style]` | Player (op) | Create a marker at your current location |
-| `/hmarker addat <name> <x> <y> <z> [world] [style]` | Op / console | Create a marker at specific coordinates |
-| `/hmarker remove <id>` | Op | Remove a marker by full id (`hoofprintpaper:spawn`) or bare path (`spawn`) |
-| `/hmarker list [world]` | Anyone | List markers (optionally filtered by world) |
-| `/hmarker reload` | Op | Reload `markers.yml` from disk |
-| `/hmarker debug` | Op | Show bridge state (marker count, connected Surveyor clients, config) |
+| `/hmarker add <name> [style]` | Player, `hoofprintpaper.marker.admin` | Create a marker at your current location. |
+| `/hmarker addat <name> <x> <y> <z> [world] [style]` | `hoofprintpaper.marker.admin` / console | Create a marker at specific coordinates. |
+| `/hmarker remove <id>` | `hoofprintpaper.marker.admin` | Remove a marker by full id (`hoofprintpaper:spawn`) or bare path (`spawn`). |
+| `/hmarker list [world]` | `hoofprintpaper.marker.view` | List markers, optionally filtered by world. |
+| `/hmarker reload` | `hoofprintpaper.marker.admin` | Reload `markers.yml` from disk. |
+| `/hmarker debug` | `hoofprintpaper.marker.admin` | Show bridge state (marker count, connected Surveyor clients, config). |
 
-**Notes:**
-- `style` can be a color (`red`, `#FF0000`, or a decimal value) or an item id (`compass`, `minecraft:compass`). Item styles render as item icons in Hoofprint instead of colored banners.
-- Names containing spaces must be quoted: `/hmarker addat "Nether Hub" 50 70 30 the_nether`
-- `world` accepts a dimension id (`minecraft:the_nether`), a bare name (`the_nether`), or a Bukkit world name (`world_the_nether`).
-
-### Permissions
-
-| Permission | Description |
-|---|---|
-| `hoofprintpaper.marker.admin` | Add, remove, reload, and debug markers |
-| `hoofprintpaper.marker.view` | List markers |
-
-Server operators bypass permission checks.
+**Notes**
+- `style` can be a color (`red`, `#FF0000`, decimal) or an item id (`compass`, `minecraft:compass`). Item styles render as item icons in Hoofprint.
+- Quote names containing spaces: `/hmarker addat "Nether Hub" 50 70 30 the_nether`.
+- `world` accepts a dimension id (`minecraft:the_nether`), bare name (`the_nether`), or Bukkit world name (`world_the_nether`).
+- Permissions: `hoofprintpaper.marker.admin`, `hoofprintpaper.marker.view` (ops bypass).
 
 ## Configuration
 
 `plugins/HoofprintPaper/config.yml`:
 
 ```yaml
-position-ticks: 20            # How often player positions are re-broadcast
-share-player-waypoints: true  # Share players' own waypoints with others
-share-player-positions: true  # Show live player positions in Hoofprint
-debug-packets: false          # Log every Surveyor packet for debugging
+position-ticks: 20            # how often player positions are re-broadcast
+share-player-waypoints: true  # share player-owned waypoints with other players
+share-player-positions: true  # show live player positions in Hoofprint
+debug-packets: false          # log Surveyor packets for debugging
 ```
 
-Player waypoints are markers owned by a player (created when a Surveyor client sends its own landmarks). They are only visible to others when `share-player-waypoints` is enabled, and only the owner (or an admin) can edit them. The Squaremap layer follows the same visibility rules.
+Player waypoints are landmarks owned by a player (typically created by a Surveyor client). They are shared with others only when `share-player-waypoints` is enabled, and only the owner (or an admin) can edit them. The Squaremap layer follows the same visibility rules.
 
 ## How it works
 
-- **Bridge (`HoofprintPaper`)** — Registers the `surveyor:*` plugin channels, tracks which online players are Surveyor clients, broadcasts player position updates so Hoofprint can render live player dots, and responds to landmark sync requests with diffs (sending missing landmarks, removing stale ones, and requesting unknown client landmarks). Landmark payloads are NBT-encoded using Mojang's DFU codecs vendored from Surveyor (see [`NOTICE.md`](NOTICE.md)).
-- **Addon (`HoofprintSquaremap`)** — Registers a "Hoofprint Markers" layer per Squaremap-enabled world and keeps it in sync with the bridge's marker store via the ServicesManager API. Markers are rendered as filled circles using the marker color, with the name as a tooltip and coordinates in the click popup.
+- **Bridge (`HoofprintPaper`)**: Registers the `surveyor:*` plugin channels, tracks Surveyor-capable clients, broadcasts player group/position updates, and synchronizes landmarks by diffing client-known markers against server state (sending missing markers, removing stale ones, requesting unknown client markers). Landmark payloads are encoded using the hand-written wire/NBT layer in `garden.hestia.hoofprintpaper.wire` (see [`NOTICE.md`](NOTICE.md)).
+- **Addon (`HoofprintSquaremap`)**: Creates a "Hoofprint Markers" layer per Squaremap-enabled world and keeps it updated from the bridge marker store via the ServicesManager API. Markers are rendered as colored circles with a name tooltip and a click popup showing name and coordinates.
+- **Scope**: Landmarks and player positions only. Terrain and structure sync are out of scope.
 
-**Scope:** Landmarks and player positions only. Terrain and structure synchronization are out of scope.
+## Compatibility status
+
+### Verified (2026-11-10, Paper 26.3 build 248 + Squaremap 1.4.3)
+
+- Both plugins enable cleanly with no errors.
+- Codec round-trip tests pass (5/5): colored markers, item-icon markers, lore/multi-landmark payloads, known-landmarks packets, and group packets.
+- `/hmarker` commands (`add`, `addat`, `list`, `remove`, `debug`, `reload`) work as expected, including quoted names, bare world names, and bare-path removal. Markers persist in `markers.yml` across restarts.
+- Squaremap layer updates are reflected live over HTTP (`tiles/<world>/markers.json`) within seconds of marker changes. (Squaremap serves marker data from memory; `markers.json` on disk is flushed on shutdown.)
+
+### Not yet verified
+
+- **End-to-end client interoperability:** There is currently no 26.3 release of Surveyor or Hoofprint (latest available: 1.2.4+26.1 / 1.3.0+26.1), so live testing with a compatible Fabric client has not been performed. In particular, in-game marker visibility/editing and client waypoint sharing still require validation with a real Surveyor + Hoofprint client on 26.3.
 
 ## Building from source
 
-**Requirements:** JDK 25 and Gradle 9.7+.
+Requires JDK 25 and the included Gradle wrapper.
 
-The bridge compiles against `paper-api` and Mojang-mapped NMS jars vendored under `libs/nms-26.3/` (the vanilla server jar and its libraries from a paperweight `runCodebook` run). These jars are **not included** in the source distribution — generate them with paperweight's userdev setup on a machine with sufficient memory, or copy them from an existing build.
+The Surveyor wire protocol is implemented in plain Java (`bridge/src/main/java/garden/hestia/hoofprintpaper/wire/`), so the build depends only on `paper-api` and `squaremap-api` from Maven Central (no NMS, paperweight, vendored jars, or secrets).
 
-```bash
+```sh
 ./gradlew :bridge:test :bridge:jar :squaremap-addon:jar
 ```
 
-Output jars:
-- `bridge/build/libs/HoofprintPaper-<version>.jar`
-- `squaremap-addon/build/libs/HoofprintSquaremap-<version>.jar`
+Build outputs:
+- `bridge/build/libs/`
+- `squaremap-addon/build/libs/`
 
-## License & notices
+GitHub Actions runs the same build via `.github/workflows/build-dev.yml` and publishes artifacts to the `latest` release on pushes to `main`.
 
-This project vendors portions of [Surveyor](https://github.com/Sisby-folk/surveyor) (LGPL-3.0-or-later). See [`NOTICE.md`](NOTICE.md) for attribution and licensing details.
+### Wire format verification
+
+Protocol compatibility is enforced by tests:
+- `GoldenCompatibilityTest` decodes byte captures produced by the previous NMS/DFU-based encoder and validates decoded values.
+- `LandmarkCodecTest` round-trips packet/component types through the current codecs.
+
+**Note:** NBT compound entry order is now insertion order (instead of DFU's internal hash order). This does not affect protocol compatibility because clients decode compounds as maps.

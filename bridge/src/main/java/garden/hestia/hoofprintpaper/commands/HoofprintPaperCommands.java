@@ -8,13 +8,13 @@ import garden.hestia.hoofprintpaper.HoofprintPaper;
 import garden.hestia.hoofprintpaper.Marker;
 import garden.hestia.hoofprintpaper.MarkerStore;
 import garden.hestia.hoofprintpaper.SurveyorBridge;
-import garden.hestia.hoofprintpaper.surveyor.landmark.WorldLandmarksCodec;
+import garden.hestia.hoofprintpaper.surveyor.landmark.Landmark;
+import garden.hestia.hoofprintpaper.wire.Id;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.minecraft.resources.Identifier;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -122,8 +122,8 @@ public final class HoofprintPaperCommands {
                 }
             }
         }
-        Identifier id = plugin.store().nextId(world, WorldLandmarksCodec.GLOBAL, name);
-        return new Marker(id, WorldLandmarksCodec.GLOBAL, world, x, y, z, name, color, icon, List.of());
+        Id id = plugin.store().nextId(world, Landmark.GLOBAL, name);
+        return new Marker(id, Landmark.GLOBAL, world, x, y, z, name, color, icon, List.of());
     }
 
     private static int addHere(HoofprintPaper plugin, CommandContext<CommandSourceStack> ctx, String style) {
@@ -181,9 +181,9 @@ public final class HoofprintPaperCommands {
     private static int remove(HoofprintPaper plugin, CommandContext<CommandSourceStack> ctx) {
         CommandSender sender = ctx.getSource().getSender();
         String idString = ctx.getArgument("id", String.class);
-        Identifier id;
+        Id id;
         try {
-            id = Identifier.parse(idString);
+            id = Id.parse(idString);
         } catch (Exception e) {
             sender.sendMessage(Component.text("Bad marker id '" + idString + "'.", NamedTextColor.RED));
             return 0;
@@ -191,7 +191,7 @@ public final class HoofprintPaperCommands {
         Marker found = null;
         for (Marker marker : plugin.store().all()) {
             // Exact id ("hoofprintpaper:spawn") or bare path ("spawn").
-            if (marker.id().equals(id) || (!idString.contains(":") && marker.id().getPath().equals(idString))) {
+            if (marker.id().equals(id) || (!idString.contains(":") && marker.id().path().equals(idString))) {
                 found = marker;
                 break;
             }

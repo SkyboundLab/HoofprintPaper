@@ -4,164 +4,254 @@ import com.google.common.collect.HashBasedTable;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import com.google.common.collect.Table;
+import garden.hestia.hoofprintpaper.Marker;
 import garden.hestia.hoofprintpaper.surveyor.landmark.Landmark;
-import garden.hestia.hoofprintpaper.surveyor.landmark.WorldLandmarksCodec;
-import garden.hestia.hoofprintpaper.surveyor.landmark.component.LandmarkComponentTypes;
+import garden.hestia.hoofprintpaper.surveyor.landmark.LandmarkWire;
 import garden.hestia.hoofprintpaper.surveyor.packet.C2SKnownLandmarksPacket;
+import garden.hestia.hoofprintpaper.surveyor.packet.S2CGroupAmendedPacket;
 import garden.hestia.hoofprintpaper.surveyor.packet.S2CGroupChangedPacket;
 import garden.hestia.hoofprintpaper.surveyor.packet.S2CGroupUpdatedPacket;
 import garden.hestia.hoofprintpaper.surveyor.packet.SyncLandmarksAddedPacket;
-import net.minecraft.SharedConstants;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.Bootstrap;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
-import org.junit.jupiter.api.Test;
+import garden.hestia.hoofprintpaper.surveyor.packet.SyncLandmarksRemovedPacket;
+import garden.hestia.hoofprintpaper.surveyor.packet.SyncLandmarksRequestedPacket;
+import garden.hestia.hoofprintpaper.wire.Id;
+import garden.hestia.hoofprintpaper.wire.Nbt;
 
+import java.util.BitSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Round-trip tests for the vendored Surveyor codecs: encode a packet the
- * way the bridge sends it, decode it the way a client would, and assert
- * the landmark data survives byte-for-byte. This is the interop contract
- * with Fabric Surveyor, checked without a Fabric client.
+ * Round-trip tests for the hand-written Surveyor wire codecs: encode a
+ * packet the way the bridge sends it, decode it the way a client would,
+ * and assert the landmark data survives. This is the interop contract
+ * with Fabric Surveyor, checked without a Fabric client — and without
+ * any NMS: these tests run on plain paper-api + JUnit.
  */
 class LandmarkCodecTest {
-    // Mojang's built-in registries only exist after bootstrap; without
-    // this, BuiltInRegistries.<clinit> throws "Not bootstrapped". Item
-    // holders also need their data components bound — a running server
-    // does that while loading resources; without it, any ItemStack
-    // construction or codec decode fails with "does not have components yet".
-    // Binding every item's components needs full datapack loading (the
-    // initializers reference trim materials, banner patterns, ...), so
-    // this harness binds only the one item the tests use. A compass has
-    // no default components, so EMPTY is exactly what a server would bind.
-    private static final RegistryAccess REGISTRIES;
+    private static final Id OVERWORLD = Id.of("minecraft", "overworld");
+    private static final Id NETHER = Id.of("minecraft", "the_nether");
+    private static final UUID GLOBAL = Landmark.GLOBAL;
+    private static final UUID PLAYER_A = UUID.fromString("11111111-1111-1111-1111-111111111111");
 
-    static {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-        net.minecraft.core.Holder.Reference<net.minecraft.world.item.Item> compass =
-            (net.minecraft.core.Holder.Reference<net.minecraft.world.item.Item>)
-                BuiltInRegistries.ITEM.wrapAsHolder(net.minecraft.world.item.Items.COMPASS);
-        compass.bindComponents(net.minecraft.core.component.DataComponentMap.EMPTY);
-        REGISTRIES = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+    private static Marker marker(Id id, UUID owner, int x, int y, int z, String name, int color, String icon, List<String> lore) {
+        return new Marker(id, owner, "minecraft:overworld", x, y, z, name, color, icon, lore);
     }
-
-    private static final ResourceKey<Level> OVERWORLD =
-        ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("minecraft", "overworld"));
 
     @Test
     void colouredLandmarkRoundTrip() {
-        Landmark landmark = Landmark.global(Identifier.fromNamespaceAndPath("hoofprintpaper", "spawn"), builder -> {
-            builder.add(LandmarkComponentTypes.POS, new BlockPos(12, 64, -34));
-            builder.add(LandmarkComponentTypes.NAME, Component.literal("Spawn"));
-            builder.add(LandmarkComponentTypes.COLOR, 0xFF0000);
-            return builder;
-        });
-        Table<UUID, Identifier, Landmark> table = HashBasedTable.create();
-        table.put(landmark.owner(), landmark.id(), landmark);
+        Marker marker = marker(Id.of("hoofprintpaper", "spawn"), GLOBAL, 12, 64, -34, "Spawn", 0xFF0000, null, List.of());
+        Table<UUID, Id, Landmark> table = HashBasedTable.create();
+        table.put(marker.owner(), marker.id(), marker.toLandmark());
 
-        byte[] bytes = SurveyorProtocol.encode(new SyncLandmarksAddedPacket(OVERWORLD, table), REGISTRIES);
-        SyncLandmarksAddedPacket decoded = SurveyorProtocol.decodeLandmarksAdded(bytes, REGISTRIES);
+        byte[] bytes = new SyncLandmarksAddedPacket(OVERWORLD, table).encode();
+        SyncLandmarksAddedPacket decoded = SyncLandmarksAddedPacket.decode(bytes);
 
         assertEquals(OVERWORLD, decoded.dimension());
         assertEquals(1, decoded.landmarks().size());
-        Landmark out = decoded.landmarks().get(landmark.owner(), landmark.id());
-        assertEquals(new BlockPos(12, 64, -34), out.get(LandmarkComponentTypes.POS));
-        assertEquals("Spawn", out.get(LandmarkComponentTypes.NAME).getString());
-        assertEquals(0xFF0000, out.get(LandmarkComponentTypes.COLOR));
+        Landmark out = decoded.landmarks().get(GLOBAL, Id.of("hoofprintpaper", "spawn"));
+        assertArrayEquals(new int[]{12, 64, -34}, out.pos());
+        assertEquals("Spawn", out.name());
+        assertEquals(0xFF0000, out.color());
     }
 
     @Test
     void itemIconLandmarkRoundTrip() {
-        Landmark landmark = Landmark.create(UUID.randomUUID(), Identifier.fromNamespaceAndPath("hoofprintpaper", "shop"), builder -> {
-            builder.add(LandmarkComponentTypes.POS, new BlockPos(100, 70, 200));
-            builder.add(LandmarkComponentTypes.NAME, Component.literal("Shop"));
-            builder.add(LandmarkComponentTypes.STACK, new ItemStack(Items.COMPASS));
-            return builder;
-        });
-        Table<UUID, Identifier, Landmark> table = HashBasedTable.create();
-        table.put(landmark.owner(), landmark.id(), landmark);
+        Marker marker = marker(Id.of("hoofprintpaper", "shop"), PLAYER_A, 100, 70, 200, "Shop", 0xFFFFFF, "minecraft:compass", List.of());
+        Table<UUID, Id, Landmark> table = HashBasedTable.create();
+        table.put(marker.owner(), marker.id(), marker.toLandmark());
 
-        byte[] bytes = SurveyorProtocol.encode(new SyncLandmarksAddedPacket(OVERWORLD, table), REGISTRIES);
-        SyncLandmarksAddedPacket decoded = SurveyorProtocol.decodeLandmarksAdded(bytes, REGISTRIES);
+        byte[] bytes = new SyncLandmarksAddedPacket(OVERWORLD, table).encode();
+        SyncLandmarksAddedPacket decoded = SyncLandmarksAddedPacket.decode(bytes);
 
-        Landmark out = decoded.landmarks().get(landmark.owner(), landmark.id());
-        assertEquals(Items.COMPASS, out.get(LandmarkComponentTypes.STACK).getItem());
-        assertEquals("Shop", out.get(LandmarkComponentTypes.NAME).getString());
+        Landmark out = decoded.landmarks().get(PLAYER_A, Id.of("hoofprintpaper", "shop"));
+        assertEquals("minecraft:compass", out.stackItem());
+        assertEquals("Shop", out.name());
     }
 
     @Test
     void loreAndMultipleLandmarksRoundTrip() {
-        Table<UUID, Identifier, Landmark> table = HashBasedTable.create();
+        Table<UUID, Id, Landmark> table = HashBasedTable.create();
         for (int i = 0; i < 5; i++) {
-            int idx = i;
-            Landmark landmark = Landmark.global(Identifier.fromNamespaceAndPath("hoofprintpaper", "mark/" + idx), builder -> {
-                builder.add(LandmarkComponentTypes.POS, new BlockPos(idx, 64, idx));
-                builder.add(LandmarkComponentTypes.NAME, Component.literal("Mark " + idx));
-                builder.add(LandmarkComponentTypes.LORE, List.of(Component.literal("line one"), Component.literal("line two")));
-                builder.add(LandmarkComponentTypes.COLOR, idx);
-                return builder;
-            });
-            table.put(landmark.owner(), landmark.id(), landmark);
+            Marker marker = marker(Id.of("hoofprintpaper", "mark/" + i), GLOBAL, i, 64, i,
+                "Mark " + i, i, null, List.of("line one", "line two"));
+            table.put(marker.owner(), marker.id(), marker.toLandmark());
         }
 
-        byte[] bytes = SurveyorProtocol.encode(new SyncLandmarksAddedPacket(OVERWORLD, table), REGISTRIES);
-        SyncLandmarksAddedPacket decoded = SurveyorProtocol.decodeLandmarksAdded(bytes, REGISTRIES);
+        byte[] bytes = new SyncLandmarksAddedPacket(OVERWORLD, table).encode();
+        SyncLandmarksAddedPacket decoded = SyncLandmarksAddedPacket.decode(bytes);
 
         assertEquals(5, decoded.landmarks().size());
-        Landmark out = decoded.landmarks().get(WorldLandmarksCodec.GLOBAL, Identifier.fromNamespaceAndPath("hoofprintpaper", "mark/3"));
-        assertEquals(List.of("line one", "line two"),
-            out.get(LandmarkComponentTypes.LORE).stream().map(Component::getString).toList());
+        Landmark out = decoded.landmarks().get(GLOBAL, Id.of("hoofprintpaper", "mark/3"));
+        assertEquals(List.of("line one", "line two"), out.lore());
+    }
+
+    @Test
+    void everyComponentTypeRoundTrip() {
+        BitSet bits = new BitSet();
+        bits.set(0);
+        bits.set(5);
+        bits.set(300);
+        Map<String, Nbt.Tag> components = new LinkedHashMap<>();
+        components.put(Landmark.POS, LandmarkWire.posTag(-7, 63, 12345));
+        components.put(Landmark.NAME, LandmarkWire.nameTag("All \"quoted\" \\ name"));
+        components.put(Landmark.LORE, LandmarkWire.loreTag(List.of("lore one")));
+        components.put(Landmark.COLOR, LandmarkWire.colorTag(0x00FF7F));
+        components.put(Landmark.TIME, LandmarkWire.timeTag(123456789L));
+        components.put(Landmark.SEED, LandmarkWire.seedTag(-42));
+        components.put(Landmark.BOX, LandmarkWire.boxTag(1, 2, 3, 4, 5, 6));
+        components.put(Landmark.STACK, LandmarkWire.stackTag("minecraft:compass"));
+        components.put(Landmark.CHUNKS, LandmarkWire.chunksTag(Map.of(new RegionPos(2, -3), bits)));
+        Landmark everything = Landmark.global(Id.of("hoofprintpaper", "all"), components);
+        Table<UUID, Id, Landmark> table = HashBasedTable.create();
+        table.put(everything.owner(), everything.id(), everything);
+
+        byte[] bytes = new SyncLandmarksAddedPacket(NETHER, table).encode();
+        SyncLandmarksAddedPacket decoded = SyncLandmarksAddedPacket.decode(bytes);
+
+        assertEquals(NETHER, decoded.dimension());
+        Landmark out = decoded.landmarks().get(GLOBAL, Id.of("hoofprintpaper", "all"));
+        assertArrayEquals(new int[]{-7, 63, 12345}, out.pos());
+        assertEquals("All \"quoted\" \\ name", out.name());
+        assertEquals(List.of("lore one"), out.lore());
+        assertEquals(0x00FF7F, out.color());
+        assertEquals(123456789L, out.time());
+        assertEquals(-42, out.seed());
+        assertArrayEquals(new int[]{1, 2, 3, 4, 5, 6}, out.box());
+        assertEquals("minecraft:compass", out.stackItem());
+        assertEquals(Map.of(new RegionPos(2, -3), bits), out.chunks());
+    }
+
+    @Test
+    void styledNameDecodesToText() {
+        // A styled component encodes as a compound {text, bold, ...};
+        // the reader takes its "text" field.
+        Nbt.CompoundTag styled = new Nbt.CompoundTag();
+        styled.put("text", new Nbt.StringTag("Hi"));
+        styled.put("bold", new Nbt.ByteTag((byte) 1));
+        Map<String, Nbt.Tag> components = new LinkedHashMap<>();
+        components.put(Landmark.POS, LandmarkWire.posTag(0, 64, 0));
+        components.put(Landmark.NAME, styled);
+        Landmark landmark = Landmark.global(Id.of("hoofprintpaper", "styled"), components);
+        Table<UUID, Id, Landmark> table = HashBasedTable.create();
+        table.put(landmark.owner(), landmark.id(), landmark);
+
+        Landmark out = SyncLandmarksAddedPacket.decode(
+            new SyncLandmarksAddedPacket(OVERWORLD, table).encode())
+            .landmarks().get(GLOBAL, Id.of("hoofprintpaper", "styled"));
+        assertEquals("Hi", out.name());
+    }
+
+    @Test
+    void unknownComponentRoundTripsVerbatim() {
+        Map<String, Nbt.Tag> components = new LinkedHashMap<>();
+        components.put(Landmark.POS, LandmarkWire.posTag(1, 2, 3));
+        components.put(Landmark.NAME, LandmarkWire.nameTag("Mystery"));
+        components.put("surveyor:future_thing", new Nbt.CompoundTag(Map.of("answer", new Nbt.IntTag(42))));
+        Landmark landmark = Landmark.global(Id.of("hoofprintpaper", "mystery"), components);
+        Table<UUID, Id, Landmark> table = HashBasedTable.create();
+        table.put(landmark.owner(), landmark.id(), landmark);
+
+        Landmark out = SyncLandmarksAddedPacket.decode(
+            new SyncLandmarksAddedPacket(OVERWORLD, table).encode())
+            .landmarks().get(GLOBAL, Id.of("hoofprintpaper", "mystery"));
+        assertEquals("Mystery", out.name());
+        assertTrue(out.contains("surveyor:future_thing"));
+        Nbt.Tag future = out.components().get("surveyor:future_thing");
+        assertTrue(future instanceof Nbt.CompoundTag);
+        assertEquals(42, ((Nbt.CompoundTag) future).get("answer") instanceof Nbt.IntTag i ? i.value() : -1);
     }
 
     @Test
     void knownLandmarksRoundTrip() {
-        UUID player = UUID.randomUUID();
-        Multimap<UUID, Identifier> known = HashMultimap.create();
-        known.put(WorldLandmarksCodec.GLOBAL, Identifier.fromNamespaceAndPath("hoofprintpaper", "spawn"));
-        known.put(player, Identifier.fromNamespaceAndPath("surveyor", "home"));
+        Multimap<UUID, Id> known = HashMultimap.create();
+        known.put(GLOBAL, Id.of("hoofprintpaper", "spawn"));
+        known.put(PLAYER_A, Id.of("surveyor", "home"));
 
-        byte[] bytes = SurveyorProtocol.encode(new C2SKnownLandmarksPacket(Map.of(OVERWORLD, known)), REGISTRIES);
-        C2SKnownLandmarksPacket decoded = SurveyorProtocol.decodeKnownLandmarks(bytes, REGISTRIES);
+        byte[] bytes = new C2SKnownLandmarksPacket(Map.of(OVERWORLD, known)).encode();
+        C2SKnownLandmarksPacket decoded = C2SKnownLandmarksPacket.decode(bytes);
 
         assertEquals(known, decoded.landmarks().get(OVERWORLD));
     }
 
     @Test
+    void removedAndRequestedRoundTrip() {
+        Multimap<UUID, Id> keys = HashMultimap.create();
+        keys.put(GLOBAL, Id.of("hoofprintpaper", "spawn"));
+        keys.put(PLAYER_A, Id.of("surveyor", "home"));
+
+        SyncLandmarksRemovedPacket removed = SyncLandmarksRemovedPacket.decode(
+            new SyncLandmarksRemovedPacket(OVERWORLD, keys).encode());
+        assertEquals(OVERWORLD, removed.dimension());
+        assertEquals(keys, removed.landmarks());
+
+        SyncLandmarksRequestedPacket requested = SyncLandmarksRequestedPacket.decode(
+            new SyncLandmarksRequestedPacket(OVERWORLD, keys).encode());
+        assertEquals(keys, requested.landmarks());
+    }
+
+    @Test
     void groupPacketsRoundTrip() {
-        UUID a = UUID.randomUUID();
-        UUID b = UUID.randomUUID();
+        UUID b = UUID.fromString("22222222-2222-2222-2222-222222222222");
         Map<UUID, PlayerSummaryData> players = Map.of(
-            a, new PlayerSummaryData("Alice", OVERWORLD, new Vec3(1.5, 64, -2.5), 90.0f, true),
-            b, new PlayerSummaryData("Bob", OVERWORLD, new Vec3(100, 70, 200), 0.0f, true)
+            PLAYER_A, new PlayerSummaryData("Alice", OVERWORLD, 1.5, 64, -2.5, 90.0f, true),
+            b, new PlayerSummaryData("Bob", NETHER, 100, 70, 200, 0.0f, false)
         );
 
-        byte[] changedBytes = SurveyorProtocol.encode(S2CGroupChangedPacket.ofPlayers(players), REGISTRIES);
-        S2CGroupChangedPacket changed = SurveyorProtocol.decodeGroupChanged(changedBytes, REGISTRIES);
+        S2CGroupChangedPacket changed = S2CGroupChangedPacket.decode(
+            S2CGroupChangedPacket.ofPlayers(players).encode());
         assertEquals(2, changed.players().size());
-        assertEquals("Alice", changed.players().get(a).username());
-        assertEquals(1.5, changed.players().get(a).pos().x, 0.0001);
+        assertEquals("Alice", changed.players().get(PLAYER_A).username());
+        assertEquals(1.5, changed.players().get(PLAYER_A).x(), 0.0001);
+        assertEquals(90.0f, changed.players().get(PLAYER_A).yaw(), 0.0001f);
         assertTrue(changed.chunks().isEmpty());
         assertTrue(changed.starts().isEmpty());
+        assertEquals("Bob", changed.players().get(b).username());
+        assertEquals(NETHER, changed.players().get(b).dimension());
 
-        byte[] updatedBytes = SurveyorProtocol.encode(new S2CGroupUpdatedPacket(players), REGISTRIES);
-        S2CGroupUpdatedPacket updated = SurveyorProtocol.decodeGroupUpdated(updatedBytes, REGISTRIES);
+        S2CGroupUpdatedPacket updated = S2CGroupUpdatedPacket.decode(
+            new S2CGroupUpdatedPacket(players).encode());
         assertEquals(2, updated.players().size());
         assertEquals("Bob", updated.players().get(b).username());
+
+        S2CGroupAmendedPacket amended = S2CGroupAmendedPacket.decode(
+            new S2CGroupAmendedPacket(PLAYER_A).encode());
+        assertEquals(PLAYER_A, amended.player());
+    }
+
+    @Test
+    void groupChangedWithTerrainAndStructuresRoundTrip() {
+        BitSet bits = new BitSet();
+        bits.set(3);
+        Table<Id, RegionPos, BitSet> chunks = HashBasedTable.create();
+        chunks.put(OVERWORLD, new RegionPos(1, -1), bits);
+        Table<Id, Id, Set<Long>> starts = HashBasedTable.create();
+        starts.put(OVERWORLD, Id.of("minecraft", "village_plains"), Set.of(12345L, -6789L));
+        Map<UUID, PlayerSummaryData> players = Map.of(
+            PLAYER_A, new PlayerSummaryData("Alice", OVERWORLD, 0, 64, 0, 0f, true));
+
+        S2CGroupChangedPacket decoded = S2CGroupChangedPacket.decode(
+            new S2CGroupChangedPacket(players, chunks, starts).encode());
+        assertEquals(bits, decoded.chunks().get(OVERWORLD, new RegionPos(1, -1)));
+        assertEquals(Set.of(12345L, -6789L), decoded.starts().get(OVERWORLD, Id.of("minecraft", "village_plains")));
+    }
+
+    @Test
+    void markerConvertsToAndFromLandmark() {
+        Marker marker = marker(Id.of("hoofprintpaper", "spawn"), GLOBAL, 12, 64, -34, "Spawn", 0xFF0000, null, List.of("a", "b"));
+        Marker back = Marker.fromLandmark(marker.toLandmark(), "minecraft:overworld");
+        assertEquals(marker, back);
+
+        Marker icon = marker(Id.of("hoofprintpaper", "shop"), PLAYER_A, 1, 2, 3, "Shop", 0xFFFFFF, "minecraft:compass", List.of());
+        assertEquals(icon, Marker.fromLandmark(icon.toLandmark(), "minecraft:overworld"));
     }
 }

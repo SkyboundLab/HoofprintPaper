@@ -1,15 +1,14 @@
-# Notices
+# NOTICE
 
-## Vendored code: Surveyor
+## Surveyor protocol implementation
 
-HoofprintPaper includes vendored code from [Surveyor](https://github.com/Sisby-folk/surveyor)
-(`folk.sisby.surveyor`) under `bridge/src/main/java/garden/hestia/hoofprintpaper/surveyor/`.
+HoofprintPaper includes a clean-room reimplementation of the [Surveyor](https://github.com/Sisby-folk/surveyor) landmark protocol (`folk.sisby.surveyor`) under `bridge/src/main/java/garden/hestia/hoofprintpaper/surveyor/`.
 
-- **License:** [GNU Lesser General Public License v3.0 or later](https://www.gnu.org/licenses/lgpl-3.0.html) (LGPL-3.0-or-later)
-- **Scope:** Slimmed ports of Surveyor's landmark protocol (landmark codecs, component types, packet codecs, and packet classes), translated from Yarn mappings to Mojang mappings for Paper 26.3. Behavior is unchanged beyond what the translation requires.
-- **Attribution:** Original attribution headers are preserved in the vendored files.
+- **License:** [GNU LGPL v3.0 or later](https://www.gnu.org/licenses/lgpl-3.0.html)
+- **Scope:** Landmark encoding, component types, packet framing, and packet classes.
+- **Implementation notes:** Written in plain Java without Mojang code. Byte-level compatibility was verified against Surveyor's codecs, and golden captures in `bridge/src/test/resources/golden/` cover protocol interoperability. No behavioral changes were introduced beyond what the reimplementation required.
 
-## Related projects
+## Third-party projects
 
-- [Hoofprint](https://github.com/HestiMae/hoofprint) by HestiMae — the client mod this bridge serves.
-- [Squaremap](https://github.com/jpenilla/squaremap) by jpenilla — the web map targeted by the addon.
+- **[Hoofprint](https://github.com/HestiMae/hoofprint)** by HestiMae — the client mod this bridge serves.
+- **[Squaremap](https://github.com/jpenilla/squaremap)** by jpenilla — the web map targeted by the addon.

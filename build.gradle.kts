@@ -1,7 +1,9 @@
 // HoofprintPaper: Surveyor landmark bridge for Paper + Squaremap addon.
-// Target MC version is a Gradle property so a 1.21.8 variant can be built
-// for mineflayer bot-testing the handshake:
-//   ./gradlew build -PpaperDevBundle=1.21.8-R0.1-SNAPSHOT -PapiVersion=1.21.8 -PpaperApi=1.21.8-R0.1-SNAPSHOT
+// The Surveyor wire protocol is hand-written in plain Java (see
+// bridge/src/main/java/garden/hestia/hoofprintpaper/wire/), so the build
+// needs only paper-api and squaremap-api from Maven Central: no NMS,
+// no paperweight, no vendored jars, no secrets. Plain `./gradlew build`
+// works on any machine with JDK 25, including GitHub Actions.
 allprojects {
     group = "garden.hestia"
     version = "1.0.0"
